@@ -16,14 +16,14 @@ class AppAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   MediaControl get _repeatControl {
-    final (icon, label) = switch (_c.repeatMode) {
-      RepeatMode.off => ('off', 'Без повтора'),
-      RepeatMode.once => ('once', 'Один повтор'),
-      RepeatMode.one => ('on', 'Повтор песни'),
-      RepeatMode.count => ('on', 'Повторов: ${_c.repeatCount}'),
+    final label = switch (_c.repeatMode) {
+      RepeatMode.off => 'Без повтора',
+      RepeatMode.once => 'Один повтор',
+      RepeatMode.one => 'Повтор песни',
+      RepeatMode.count => 'Повторов: ${_c.repeatCount}',
     };
     return MediaControl.custom(
-      androidIcon: 'drawable/ic_repeat_$icon',
+      androidIcon: 'drawable/ic_repeat',
       label: label,
       name: _repeatAction,
     );
