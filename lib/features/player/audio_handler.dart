@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_application_4_player/features/player/player.dart';
 
 const _repeatAction = 'repeat';
@@ -29,7 +30,7 @@ class AppAudioHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
-  Future<void> _sync() async {
+  void _sync() {
     final song = _c.current;
     if (song == null) {
       mediaItem.add(null);
@@ -55,9 +56,7 @@ class AppAudioHandler extends BaseAudioHandler with SeekHandler {
       );
     }
 
-    final pos = songChanged
-        ? Duration.zero
-        : (await _c.getCurrentPosition() ?? Duration.zero);
+    final pos = songChanged ? Duration.zero : _c.position.value;
 
     playbackState.add(
       PlaybackState(
@@ -113,5 +112,8 @@ Future<void> initAudioService() async {
       androidNotificationChannelName: 'Воспроизведение',
       androidNotificationOngoing: true,
     ),
+  );
+  AudioService.asyncError.listen(
+    (error) => debugPrint('Audio service state update failed: $error'),
   );
 }
