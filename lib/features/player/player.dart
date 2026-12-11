@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -5,9 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_4_player/core/app_state.dart';
 import 'package:flutter_application_4_player/data/database.dart';
 
+enum RepeatMode { off, once, one, count }
+
 class PlayerController extends ChangeNotifier {
   PlayerController._() {
-    _player.onPlayerComplete.listen((_) => next());
+    _player.onPlayerComplete.listen((_) => _onComplete());
     _player.onPlayerStateChanged.listen((s) {
       isPlaying = s == PlayerState.playing;
       notifyListeners();
@@ -27,10 +30,71 @@ class PlayerController extends ChangeNotifier {
   String? _lastPlaybackError;
   DateTime? _lastPlaybackErrorAt;
 
+  RepeatMode repeatMode = RepeatMode.off;
+  int repeatCount = 2;
+  int _repeatsDone = 0;
+  Timer? _sleepTimer;
+  DateTime? sleepAt;
+
   SongView? get current =>
       (index >= 0 && index < queue.length) ? queue[index] : null;
 
+  void setRepeat(RepeatMode mode, {int? count}) {
+    repeatMode = mode;
+    if (count != null) repeatCount = count.clamp(1, 99);
+    _repeatsDone = 0;
+    notifyListeners();
+  }
+
+  /// Короткое нажатие: без повтора -> один повтор -> эта песня.
+  void cycleRepeat() => setRepeat(switch (repeatMode) {
+    RepeatMode.off => RepeatMode.once,
+    RepeatMode.once => RepeatMode.one,
+    RepeatMode.one || RepeatMode.count => RepeatMode.off,
+  });
+
+  void setSleepTimer(Duration? after) {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    sleepAt = null;
+    if (after != null) {
+      sleepAt = DateTime.now().add(after);
+      _sleepTimer = Timer(after, () async {
+        sleepAt = null;
+        await _player.pause();
+        notifyListeners();
+      });
+    }
+    notifyListeners();
+  }
+
+  void _onManualSwitch() {
+    _repeatsDone = 0;
+    if (current == null) return;
+    if (repeatMode == RepeatMode.once || repeatMode == RepeatMode.one) {
+      repeatMode = RepeatMode.off;
+    }
+  }
+
+  Future<void> _onComplete() async {
+    final repeat = switch (repeatMode) {
+      RepeatMode.off => false,
+      RepeatMode.once => _repeatsDone < 1,
+      RepeatMode.one => true,
+      RepeatMode.count => _repeatsDone < repeatCount,
+    };
+    if (repeat) {
+      _repeatsDone++;
+      await _playAt(index);
+      return;
+    }
+    if (repeatMode == RepeatMode.once) repeatMode = RepeatMode.off;
+    _repeatsDone = 0;
+    if (queue.isNotEmpty) await _playAt((index + 1) % queue.length);
+  }
+
   Future<void> playQueue(List<SongView> songs, int start) async {
+    _onManualSwitch();
     queue = List.of(songs);
     await _playAt(start);
   }
@@ -74,6 +138,7 @@ class PlayerController extends ChangeNotifier {
     if (songIndex == -1) return;
 
     final wasCurrent = songIndex == index;
+    if (wasCurrent) _onManualSwitch();
     queue = List.of(queue)..removeAt(songIndex);
 
     if (wasCurrent) {
@@ -110,29 +175,18 @@ class PlayerController extends ChangeNotifier {
     final path = queue[i].audioPath;
     try {
       await _player.stop();
-    } on Object catch (e) {
-      _showPlaybackError('Не удалось остановить предыдущее воспроизведение', e);
-      _isChangingTrack = false;
-      return;
-    }
-    if (path == null) {
-      _showPlaybackError('У выбранной песни отсутствует аудиофайл');
-      _isChangingTrack = false;
-      return;
-    }
-    try {
-      if (!await File(path).exists()) {
+      if (path == null) {
+        _showPlaybackError('У выбранной песни отсутствует аудиофайл');
+      } else if (!await File(path).exists()) {
         _showPlaybackError('Аудиофайл не найден. Проверьте путь к файлу.');
-        _isChangingTrack = false;
-        return;
+      } else {
+        await _player.play(DeviceFileSource(path));
       }
-      await _player.play(DeviceFileSource(path));
     } on Object catch (e) {
       _showPlaybackError('Не удалось воспроизвести песню', e);
+    } finally {
       _isChangingTrack = false;
-      return;
     }
-    _isChangingTrack = false;
   }
 
   void _showPlaybackError(String message, [Object? error]) {
@@ -165,11 +219,13 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> next() async {
     if (queue.isEmpty) return;
+    _onManualSwitch();
     await _playAt(index + 1 < queue.length ? index + 1 : 0);
   }
 
   Future<void> prev() async {
     if (queue.isEmpty) return;
+    _onManualSwitch();
     await _playAt(index - 1 >= 0 ? index - 1 : queue.length - 1);
   }
 }

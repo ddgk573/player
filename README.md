@@ -1,6 +1,8 @@
 ```mermaid
 flowchart TD
     main["main.dart · runApp()"] --> app["MyApp"]
+    main -->|"initAudioService()"| audioService["AudioService\nAndroid"]
+    audioService --> audioHandler["AppAudioHandler"]
     themeNotifier["themeNotifier\nValueNotifier<ThemeMode>"] --> app
     app --> material["MaterialApp"]
     appTheme["AppTheme\nlightTheme / darkTheme"] --> material
@@ -31,10 +33,17 @@ flowchart TD
     playlistDetail -->|"playQueue()"| controller["PlayerController\nfeatures/player/player.dart\nSingleton"]
     playerScreen -->|"управление плеером"| controller
     controller -->|"play / pause / next / prev"| audioPlayer["AudioPlayer · audioplayers"]
-    controller -->|"увеличивает счётчик прослушиваний"| db
     controller -->|"текущая песня и очередь"| playerScreen
     controller -->|"позиция и длительность"| seekBar["SeekBar"]
     seekBar -->|"seek()"| controller
+    playerScreen --> repeatButton["RepeatButton"]
+    repeatButton -->|"короткое нажатие: цикл режимов\nдолгое нажатие: настройки"| controller
+    repeatButton --> repeatSheet["_RepeatSheet\nрежим повтора и таймер сна"]
+    repeatSheet -->|"setRepeat() / setSleepTimer()"| controller
+    controller -->|"RepeatMode: off, once, one, count\nrepeatCount"| repeatButton
+    controller -->|"Timer: пауза по времени"| audioPlayer
+    audioHandler -->|"читает состояние и управляет"| controller
+    audioHandler -->|"состояние воспроизведения,\nметаданные и кнопка повтора"| audioService
     playerScreen --> songCover["SongCover"]
     playlistDetail --> songCover
     addSong --> songCover

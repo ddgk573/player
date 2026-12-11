@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_application_4_player/features/player/player.dart';
 
+const _repeatAction = 'repeat';
+
 class AppAudioHandler extends BaseAudioHandler with SeekHandler {
   final PlayerController _c;
   int? _lastSongId;
@@ -11,6 +13,20 @@ class AppAudioHandler extends BaseAudioHandler with SeekHandler {
   AppAudioHandler(this._c) {
     _c.addListener(_sync);
     _c.duration.addListener(_sync);
+  }
+
+  MediaControl get _repeatControl {
+    final (icon, label) = switch (_c.repeatMode) {
+      RepeatMode.off => ('off', 'Без повтора'),
+      RepeatMode.once => ('once', 'Один повтор'),
+      RepeatMode.one => ('on', 'Повтор песни'),
+      RepeatMode.count => ('on', 'Повторов: ${_c.repeatCount}'),
+    };
+    return MediaControl.custom(
+      androidIcon: 'drawable/ic_repeat_$icon',
+      label: label,
+      name: _repeatAction,
+    );
   }
 
   Future<void> _sync() async {
@@ -49,6 +65,7 @@ class AppAudioHandler extends BaseAudioHandler with SeekHandler {
           MediaControl.skipToPrevious,
           _c.isPlaying ? MediaControl.pause : MediaControl.play,
           MediaControl.skipToNext,
+          _repeatControl,
         ],
         systemActions: const {MediaAction.seek},
         androidCompactActionIndices: const [0, 1, 2],
@@ -57,6 +74,14 @@ class AppAudioHandler extends BaseAudioHandler with SeekHandler {
         updatePosition: pos,
       ),
     );
+  }
+
+  @override
+  Future<dynamic> customAction(
+    String name, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    if (name == _repeatAction) _c.cycleRepeat();
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter_application_4_player/features/player/player.dart';
 import 'package:flutter_application_4_player/features/songs/delete_song.dart';
 import 'package:flutter_application_4_player/widgets/seek_bar.dart';
 import 'package:flutter_application_4_player/widgets/song_cover.dart';
+import 'package:flutter_application_4_player/widgets/repeat_button.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key});
@@ -49,7 +50,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  tooltip: 'Перемешать очередь',
                   icon: const Icon(Icons.shuffle),
                   onPressed: c.queue.length < 2 ? null : c.shuffleQueue,
                 ),
@@ -68,6 +68,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   icon: const Icon(Icons.skip_next),
                   onPressed: c.queue.isEmpty ? null : c.next,
                 ),
+                RepeatButton(),
               ],
             ),
             const Divider(),
